@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Line, LineChart } from "recharts"
-import { ZONES, aqiLabel, toneClasses } from "../lib/mockData.js"
+import { ZONES } from "../lib/mockData.js"
 
 const POLLUTANTS = [
   { id: "PM25", label: "PM2.5", unit: "µg/m³", threshold: 50 },
@@ -17,8 +17,8 @@ const PREDICTION_TYPES = [
 ]
 
 const MODELS = [
-  { id: "rf", label: "Random Forest", baseConfidence: 78 },
-  { id: "xgb", label: "XGBoost", baseConfidence: 82 },
+  { id: "stress", label: "Scénario majoré" },
+  { id: "base", label: "Scénario de référence" },
 ]
 
 function buildPollutionSeries(base, hours, pollutantId, modelId) {
@@ -26,8 +26,8 @@ function buildPollutionSeries(base, hours, pollutantId, modelId) {
   const series = []
   const multiplier = pollutantId === "PM10" ? 1.5 : pollutantId === "NO2" ? 1.3 : pollutantId === "O3" ? 1.2 : pollutantId === "SO2" ? 0.8 : 1
   
-  // Variation selon le modèle (Random Forest vs XGBoost)
-  const modelVariation = modelId === "xgb" ? 0 : 3 // XGBoost plus précis, RF légèrement plus haut
+  // Hypothèse de scénario
+  const modelVariation = modelId === "base" ? 0 : 3
   
   for (let i = 0; i <= hours; i += 1) {
     const t = new Date(now.getTime() + i * 60 * 60 * 1000)
@@ -43,20 +43,20 @@ function buildPollutionSeries(base, hours, pollutantId, modelId) {
 function buildMeteoSeries(hours, modelId) {
   const now = new Date()
   const series = []
-  const baseTemp = 2 // Température réelle fin décembre Paris
+  const baseTemp = 2 // Hypothèse fixe de démonstration
   const baseHumidity = 85
   const baseWind = 12
   
-  // Variation selon le modèle
-  const tempAdjust = modelId === "xgb" ? 0 : 0.5
+  // Hypothèse de scénario
+  const tempAdjust = modelId === "base" ? 0 : 0.5
   
   for (let i = 0; i <= hours; i += 1) {
     const t = new Date(now.getTime() + i * 60 * 60 * 1000)
     series.push({
       h: t.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
-      temperature: Math.round(baseTemp + 3 * Math.sin(i / 4) + (Math.random() - 0.5) * 2 + tempAdjust),
-      humidity: baseHumidity + Math.round(5 * Math.cos(i / 3)) + (Math.random() - 0.5) * 3,
-      wind: baseWind + Math.round(4 * Math.sin(i / 5)) + (Math.random() - 0.5) * 2,
+      temperature: Math.round(baseTemp + 3 * Math.sin(i / 4) + (Math.sin(i * 1.7) / 2) * 2 + tempAdjust),
+      humidity: baseHumidity + Math.round(5 * Math.cos(i / 3)) + (Math.sin(i * 1.7) / 2) * 3,
+      wind: baseWind + Math.round(4 * Math.sin(i / 5)) + (Math.sin(i * 1.7) / 2) * 2,
     })
   }
   return series
@@ -67,8 +67,8 @@ function buildTraficSeries(hours, zoneId, modelId) {
   const series = []
   const baseTraffic = zoneId === "industrie" ? 120 : zoneId === "centre" ? 85 : 45
   
-  // Variation selon le modèle
-  const modelAdjust = modelId === "xgb" ? 0 : 5
+  // Hypothèse de scénario
+  const modelAdjust = modelId === "base" ? 0 : 5
   
   for (let i = 0; i <= hours; i += 1) {
     const t = new Date(now.getTime() + i * 60 * 60 * 1000)
@@ -78,38 +78,10 @@ function buildTraficSeries(hours, zoneId, modelId) {
     
     series.push({
       h: t.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
-      value: Math.round(baseTraffic * peakMultiplier + (Math.random() - 0.5) * 15 + modelAdjust),
+      value: Math.round(baseTraffic * peakMultiplier + (Math.sin(i * 1.7) / 2) * 15 + modelAdjust),
     })
   }
   return series
-}
-
-function confidenceForModel(modelId, zoneId, pollutantId, predictionType) {
-  const model = MODELS.find(m => m.id === modelId)
-  let baseConf = model?.baseConfidence || 75
-  
-  // Ajustement selon le type de prédiction
-  if (predictionType === "pollution") {
-    // Ajustement selon le polluant
-    const pollutantAdjust = {
-      "PM25": 0,      // Référence
-      "PM10": -3,     // Un peu moins précis
-      "NO2": -5,      // Plus difficile à prédire
-      "O3": -7,       // Très variable selon météo
-      "SO2": -4,      // Moins de données historiques
-    }
-    baseConf += pollutantAdjust[pollutantId] || 0
-  } else if (predictionType === "meteo") {
-    baseConf += 5   // Météo généralement plus prévisible
-  } else if (predictionType === "trafic") {
-    baseConf -= 2   // Trafic plus aléatoire (événements imprévisibles)
-  }
-  
-  // Ajustement selon la zone
-  const zoneAdjust = zoneId === "centre" ? 3 : zoneId === "industrie" ? -5 : 0
-  baseConf += zoneAdjust
-  
-  return Math.min(95, Math.max(60, Math.round(baseConf)))
 }
 
 export default function Predictions() {
@@ -117,7 +89,7 @@ export default function Predictions() {
   const [horizon, setHorizon] = useState(24)
   const [predictionType, setPredictionType] = useState("pollution")
   const [pollutantId, setPollutantId] = useState("PM25")
-  const [selectedModel, setSelectedModel] = useState("xgb") // Modèle sélectionnable par l'utilisateur
+  const [selectedModel, setSelectedModel] = useState("base")
 
   const series = useMemo(() => {
     if (predictionType === "pollution") {
@@ -132,14 +104,11 @@ export default function Predictions() {
 
   const selectedPollutant = POLLUTANTS.find(p => p.id === pollutantId)
   const last = series[series.length - 1]
-  const conf = confidenceForModel(selectedModel, zoneId, pollutantId, predictionType)
   
   const lastValue = predictionType === "pollution" ? last?.value : 
                     predictionType === "meteo" ? last?.temperature :
                     last?.value
 
-  const aqiApprox = predictionType === "pollution" ? Math.round(lastValue * 2) : null
-  const aqiInfo = aqiApprox ? aqiLabel(aqiApprox) : null
 
   const trend = useMemo(() => {
     if (series.length < 2) return "Stable"
@@ -150,63 +119,34 @@ export default function Predictions() {
     return delta > 0 ? "Hausse" : "Baisse"
   }, [series, last, predictionType])
 
-  const drivers = useMemo(() => {
-    if (predictionType === "pollution") {
-      return [
-        { k: "Vent", v: zoneId === "industrie" ? "Faible (dispersion limitée)" : "Modéré" },
-        { k: "Humidité", v: "Élevée (agrégation particulaire)" },
-        { k: "Trafic", v: zoneId === "centre" ? "Fort en heures de pointe" : "Modéré" },
-        { k: "Historique", v: "7 jours (tendance pollution)" },
-      ]
-    } else if (predictionType === "meteo") {
-      return [
-        { k: "Pression atm.", v: "1015 hPa (stable)" },
-        { k: "Couverture nuageuse", v: "Variable" },
-        { k: "Précipitations", v: "Faible probabilité" },
-        { k: "Historique", v: "30 jours (patterns saisonniers)" },
-      ]
-    } else {
-      return [
-        { k: "Jour de semaine", v: new Date().getDay() >= 1 && new Date().getDay() <= 5 ? "Oui" : "Non" },
-        { k: "Événements", v: "Aucun événement majeur" },
-        { k: "Travaux", v: zoneId === "centre" ? "Actifs (impact moyen)" : "Limités" },
-        { k: "Historique", v: "14 jours (patterns horaires)" },
-      ]
-    }
-  }, [zoneId, predictionType])
-
-  // Calculer les prédictions de tous les modèles pour comparaison
-  const modelComparisons = MODELS.map(model => ({
-    ...model,
-    confidence: confidenceForModel(model.id, zoneId, pollutantId, predictionType)
-  })).sort((a, b) => b.confidence - a.confidence) // Trier par confiance décroissante
-
+  const drivers = [
+    { k: "Données", v: "Synthétiques; aucun historique utilisé" },
+    { k: "Zone", v: zoneId },
+    { k: "Horizon", v: horizon + " h" },
+    { k: "Hypothèse", v: predictionType === "trafic" ? "Heures de pointe et oscillation" : "Base fixe et oscillation périodique" }
+  ]
+  const modelComparisons = MODELS
   return (
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <div className="text-sm text-gray-500">Bonjour Marie Dubois</div>
+          <div className="text-sm text-gray-500">Démonstration</div>
           <h2 className="text-2xl font-semibold mt-1">
-            Prédictions IA — {predictionType === "pollution" ? selectedPollutant?.label : 
+            Scénarios simulés — {predictionType === "pollution" ? selectedPollutant?.label : 
                               predictionType === "meteo" ? "Météo" : "Trafic"}
           </h2>
           <p className="text-sm text-gray-500 mt-2">
-            Projection basée sur historique, météo et trafic. Objectif : anticipation J+1.
+            Séries heuristiques illustratives : aucun modèle ML entraîné ou validé n’est utilisé. Ne pas utiliser pour des décisions réelles.
           </p>
         </div>
 
-        {aqiInfo && (
-          <div className={`px-3 py-2 rounded-xl text-sm font-semibold ${toneClasses(aqiInfo.tone)}`}>
-            AQI prévu : {aqiApprox} — {aqiInfo.label}
-          </div>
-        )}
       </div>
 
       <div className="bg-white border border-gray-200 rounded-2xl shadow-sm p-4">
         {/* Filtres */}
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
           <div className="flex flex-col gap-2">
-            <span className="text-sm text-gray-500">Type de prédiction :</span>
+            <span className="text-sm text-gray-500">Type de scénario :</span>
             <select
               className="px-3 py-2 rounded-xl border border-gray-200 text-sm bg-white"
               value={predictionType}
@@ -281,9 +221,9 @@ export default function Predictions() {
             hint="à la fin de l'horizon" 
           />
           <Metric title="Tendance" value={trend} hint="sur la période" />
-          <Metric title="Confiance" value={`${conf}%`} hint="fiabilité estimée" />
+          <Metric title="Validation" value="Non évalué" hint="aucun score mesuré" />
           <Metric 
-            title="Modèle" 
+            title="Scénario" 
             value={MODELS.find(m => m.id === selectedModel)?.label} 
             hint="sélectionné manuellement" 
           />
@@ -324,7 +264,7 @@ export default function Predictions() {
 
         {/* Panels */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
-          <Panel title="Facteurs d'influence IA">
+          <Panel title="Hypothèses de simulation">
             <ul className="space-y-2 text-sm text-gray-700">
               {drivers.map((d) => (
                 <li key={d.k} className="flex justify-between gap-3">
@@ -335,20 +275,19 @@ export default function Predictions() {
             </ul>
           </Panel>
 
-          <Panel title="Comparaison des modèles">
+          <Panel title="Comparaison des scénarios">
             <div className="space-y-3">
               {modelComparisons.map((model) => (
                 <ModelCard 
                   key={model.id}
                   name={model.label}
-                  confidence={model.confidence}
                   isSelected={selectedModel === model.id}
                   onClick={() => setSelectedModel(model.id)}
                 />
               ))}
             </div>
             <div className="mt-3 text-xs text-gray-500">
-              Cliquez sur un modèle pour voir ses prédictions
+              Choisissez un scénario pour modifier les hypothèses.
             </div>
           </Panel>
         </div>
@@ -376,7 +315,7 @@ function Panel({ title, children }) {
   )
 }
 
-function ModelCard({ name, confidence, isSelected, onClick }) {
+function ModelCard({ name, isSelected, onClick }) {
   return (
     <button
       onClick={onClick}
@@ -389,11 +328,11 @@ function ModelCard({ name, confidence, isSelected, onClick }) {
       <div className="flex items-center justify-between">
         <div className="font-medium text-sm text-left">{name}</div>
         <div className="text-xs px-2 py-1 rounded-lg bg-gray-100">
-          {confidence}% confiance
+          Simulation
         </div>
       </div>
       {isSelected && (
-        <div className="text-xs text-gray-500 mt-1 text-left">✓ Modèle actif</div>
+        <div className="text-xs text-gray-500 mt-1 text-left">✓ Scénario actif</div>
       )}
     </button>
   )
