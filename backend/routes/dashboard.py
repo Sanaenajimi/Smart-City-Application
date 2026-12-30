@@ -73,10 +73,9 @@ def _get_real_data_from_db():
         ''')
         latest = cursor.fetchone()
         
+        conn.close()
         if latest:
             return dict(latest)
-        
-        conn.close()
     except Exception as e:
         print(f"⚠️ Erreur lecture DB: {e}")
     
@@ -154,7 +153,7 @@ def _demo_alerts():
             "message": f"Niveau PM10: {pm10}µg/m³ (données simulées)",
             "zone": "Zone de démonstration",
             "time": _time(),
-            "people": 15000,
+            "people": None,
             "pollutant": "PM10",
             "value": pm10,
             "unit": "µg/m³",
@@ -184,26 +183,22 @@ def snapshot():
         alerts = _get_real_alerts_from_db()
     
     # Si pas d'alertes réelles, utiliser les démo
-    if not alerts:
+    if not real_data:
         alerts = _demo_alerts()
     
     # Calculer les KPIs à partir des vraies données ou simuler
     if real_data:
         # VRAIES DONNÉES de la DB !
-        aqi = real_data.get('aqi') or 50
-        temperature = real_data.get('temperature') or 20
-        humidity = real_data.get('humidity') or 60
-        wind = real_data.get('wind_speed') or 10
-        
+        def rounded(key, factor=1):
+            value = real_data.get(key)
+            return round(value * factor, 1) if value is not None else None
         kpis = {
-            "aqi": int(aqi),
-            "temperature": int(temperature) if temperature else 20,
-            "wind": int(wind) if wind else 10,
-            "humidity": int(humidity) if humidity else 60,
-            "sensors": {"active": 3, "total": 3},
+            "aqi": rounded("aqi"),
+            "temperature": rounded("temperature"),
+            "wind": rounded("wind_speed", 3.6) if real_data.get("source") == "OpenWeather" else None,
+            "humidity": rounded("humidity"),
+            "sensors": {"active": None, "total": None},
         }
-        
-        print(f"✅ Snapshot avec VRAIES données - AQI: {aqi}, Source: {real_data.get('source')}")
     else:
         # Données simulées
         minute_seed = _hash_string("snapshot|" + datetime.now().strftime("%Y-%m-%d %H:%M"))
@@ -223,7 +218,7 @@ def snapshot():
         print(f"⚠️ Snapshot avec données SIMULÉES - AQI: {aqi}")
 
     return jsonify({
-        "updatedAt": datetime.now().strftime("%H:%M:%S"),
+        "updatedAt": real_data.get("timestamp") if real_data else datetime.now().strftime("%H:%M:%S"),
         "kpis": kpis,
         "alerts": alerts,
         "iot": {
@@ -275,9 +270,9 @@ def _get_historical_data_from_db(period: str, pollutant: str):
         
         # Requête pour obtenir les données
         cursor.execute(f'''
-            SELECT timestamp, aqi, pm25, pm10, no2, o3
+            SELECT timestamp, aqi, pm25, pm10, no2, o3, so2
             FROM air_quality
-            WHERE timestamp > datetime('now', '-{hours} hours')
+            WHERE source = 'OpenWeather' AND timestamp > datetime('now', '-{hours} hours')
             ORDER BY timestamp ASC
         ''', ())
         
@@ -294,13 +289,14 @@ def _get_historical_data_from_db(period: str, pollutant: str):
                     "PM10": data.get('pm10'),
                     "NO2": data.get('no2'),
                     "O3": data.get('o3'),
+                    "SO2": data.get('so2'),
                 }
                 value = value_map.get(pollutant, data.get('aqi'))
                 
-                if value:
+                if value is not None:
                     series.append({
                         "t": data['timestamp'].split(' ')[1][:5] if ' ' in data['timestamp'] else data['timestamp'],
-                        "value": int(value)
+                        "value": float(value)
                     })
             
             if series:
@@ -322,7 +318,7 @@ def dashboard():
     
     # Essayer de récupérer les vraies données historiques
     real_series = None
-    if DB_AVAILABLE:
+    if DB_AVAILABLE and zone == 'all':
         real_series = _get_historical_data_from_db(period, pollutant)
     
     # Si on a des vraies données, les utiliser
@@ -383,7 +379,7 @@ def dashboard():
     drift = 100 - sum(x["value"] for x in pie)
     pie[0]["value"] += drift
 
-    last = series[-1]["value"] if series else 50
+    last = multi[-1]["PM25"] if multi else 50
     prev = int(_clamp(last + round((r() - 0.5) * 10), 5, 160))
     delta_pct = 0.0 if prev == 0 else round(((last - prev) / prev) * 1000) / 10
     delta_str = f"{'+' if delta_pct >= 0 else ''}{delta_pct}% vs précédent"
@@ -405,6 +401,8 @@ def dashboard():
         "zone": zone,
         "pollutant": pollutant,
         "series": series,
+        "series_source": "OpenWeather" if real_series else "DEMO",
+        "analytics_source": "DEMO",
         "multi": multi,
         "barZones": barZones,
         "pie": pie,
