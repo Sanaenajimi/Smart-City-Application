@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from "react"
+import { useMemo, useState } from "react"
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet"
 import { ZONES, aqiLabel, toneClasses } from "../lib/mockData.js"
 import L from "leaflet"
@@ -16,35 +16,8 @@ function colorForAqi(aqi) {
   return "#f43f5e"
 }
 
-function recommendationForAqi(aqi) {
-  if (aqi <= 50) {
-    return {
-      title: "Conditions favorables",
-      items: [
-        "Activités extérieures OK",
-        "Aération possible",
-        "Bonne dispersion des particules",
-      ],
-    }
-  }
-  if (aqi <= 100) {
-    return {
-      title: "Vigilance modérée",
-      items: [
-        "Limiter l'effort intense si sensible",
-        "Privilégier les zones moins exposées",
-        "Surveiller l'évolution sur la journée",
-      ],
-    }
-  }
-  return {
-    title: "Alerte – à limiter",
-    items: [
-      "Éviter les activités physiques intenses",
-      "Personnes sensibles : restez à l'intérieur",
-      "Prévoir des mesures de réduction trafic",
-    ],
-  }
+function recommendationForAqi() {
+  return { title: "Illustration de l’interface", items: ["Valeurs synthétiques par zone", "Aucune recommandation sanitaire réelle"] }
 }
 
 // Icône pollution compacte
@@ -200,80 +173,19 @@ function Chip({ active, children, onClick }) {
 export default function Carte() {
   const [activeLayer, setActiveLayer] = useState("pollution") // Un seul layer actif
   const [selectedZone, setSelectedZone] = useState("centre")
-  const [realData, setRealData] = useState(null)
-  const [weatherData, setWeatherData] = useState(null)
-
-  // Récupération des données réelles depuis l'API
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        // Récupérer données air quality
-        const response = await fetch('http://localhost:10000/api/sensors/latest')
-        if (response.ok) {
-          const data = await response.json()
-          setRealData(data)
-        }
-        
-        // Récupérer données météo réelles
-        const weatherResponse = await fetch('http://localhost:10000/api/weather/current')
-        if (weatherResponse.ok) {
-          const weather = await weatherResponse.json()
-          setWeatherData(weather)
-        }
-      } catch (error) {
-        console.log("Données API non disponibles, utilisation des données de simulation")
-      }
-    }
-    fetchData()
-    const interval = setInterval(fetchData, 60000) // Mise à jour chaque minute
-    return () => clearInterval(interval)
-  }, [])
-
+  // Jeu de données de démonstration fixe; aucune requête API inexistante.
   const zonesWithAqi = useMemo(() => {
-    // Température réelle du jour (ou simulation réaliste)
-    const currentTemp = weatherData?.temperature || 2 // 2°C pour fin décembre à Paris
-    const currentHumidity = weatherData?.humidity || 85
-    const currentWind = weatherData?.wind_speed || 12
-    
-    if (realData && realData.length > 0) {
-      // Utiliser les données réelles de l'API
-      const zoneData = {}
-      realData.forEach(sensor => {
-        if (!zoneData[sensor.zone_id]) {
-          zoneData[sensor.zone_id] = {
-            aqi: Math.round(sensor.pm25 * 2), // Approximation AQI
-            temperature: Math.round(currentTemp + (Math.random() - 0.5) * 2), // Variation ±1°C
-            humidity: Math.round(currentHumidity + (Math.random() - 0.5) * 5),
-            wind: Math.round(currentWind + (Math.random() - 0.5) * 4),
-            traffic: sensor.zone_id === "industrie" ? 120 : sensor.zone_id === "centre" ? 85 : 45,
-          }
-        }
-      })
-      
-      return ZONES.filter(z => z.id !== "all").map((z) => ({
-        ...z,
-        aqi: zoneData[z.id]?.aqi || 70,
-        coords: ZONE_COORDS[z.id] || [48.8566, 2.3522],
-        temperature: zoneData[z.id]?.temperature || currentTemp,
-        humidity: zoneData[z.id]?.humidity || currentHumidity,
-        wind: zoneData[z.id]?.wind || currentWind,
-        traffic: zoneData[z.id]?.traffic || 50,
-      }))
-    }
-    
-    // Données simulées réalistes pour Paris fin décembre
     const base = { centre: 77, industrie: 92, nord: 61 }
-    return ZONES.filter(z => z.id !== "all").map((z) => ({
+    return ZONES.filter(z => z.id !== "all").map((z, i) => ({
       ...z,
       aqi: base[z.id] ?? 70,
       coords: ZONE_COORDS[z.id] ?? [48.8566, 2.3522],
-      temperature: Math.round(currentTemp + (Math.random() - 0.5) * 2), // 1-3°C
-      humidity: Math.round(currentHumidity + (Math.random() - 0.5) * 5),
-      wind: Math.round(currentWind + (Math.random() - 0.5) * 4),
+      temperature: 2 + i,
+      humidity: 82 + i,
+      wind: 10 + i,
       traffic: z.id === "industrie" ? 120 : z.id === "centre" ? 85 : 45,
     }))
-  }, [realData, weatherData])
-
+  }, [])
   const selected = zonesWithAqi.find((z) => z.id === selectedZone) ?? zonesWithAqi[0]
   const aqiInfo = aqiLabel(selected.aqi)
   const recos = recommendationForAqi(selected.aqi)
@@ -283,18 +195,15 @@ export default function Carte() {
     return d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
   }, [])
 
-  const toggle = (key) => setLayers((s) => ({ ...s, [key]: !s[key] }))
-  const setAll = (value) => setLayers({ pollution: value, meteo: value, trafic: value })
 
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <div className="text-sm text-gray-500">Bonjour Marie Dubois</div>
-          <h2 className="text-2xl font-semibold mt-1">Carte — Qualité de l'air</h2>
+          <div className="text-sm text-gray-500">Démonstration</div>
+          <h2 className="text-2xl font-semibold mt-1">Carte simulée — Qualité de l'air</h2>
           <p className="text-sm text-gray-500 mt-2 max-w-2xl">
-            Visualisez la qualité de l'air par zone. Sélectionnez une zone pour
-            consulter les détails et les recommandations.
+            Valeurs synthétiques de démonstration, sans connexion à des capteurs réels. Ne pas utiliser pour des décisions sanitaires.
           </p>
         </div>
 
@@ -302,7 +211,7 @@ export default function Carte() {
           <div className={`px-3 py-2 rounded-xl text-sm font-semibold ${toneClasses(aqiInfo.tone)}`}>
             {aqiInfo.label} (AQI {selected.aqi})
           </div>
-          <div className="text-xs text-gray-500">Mis à jour : {lastUpdated}</div>
+          <div className="text-xs text-gray-500">Affiché à : {lastUpdated}</div>
         </div>
       </div>
 
