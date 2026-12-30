@@ -28,9 +28,9 @@ def login():
 
     # Dictionnaire des utilisateurs
     users = {
-        "marie.env@smartcity.demo": "Marie Dubois",
-        "paul.elu@smartcity.demo": "Paul Martin",
-        "citoyen@smartcity.demo": "Citoyen"
+        "marie.env@smartcity.demo": ("Marie Dubois", "env"),
+        "paul.elu@smartcity.demo": ("Paul Martin", "elected"),
+        "citoyen@smartcity.demo": ("Citoyen", "citizen")
     }
 
     # Vérification email + password
@@ -49,7 +49,8 @@ def login():
             "token": token,
             "user": {
                 "email": email,
-                "name": users.get(email, "Utilisateur"),
+                "name": users[email][0],
+                "persona": users[email][1],
                 "role": "DEMO"
             }
         })
