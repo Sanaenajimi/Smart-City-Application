@@ -7,6 +7,7 @@ function badgeTone(severity) {
 
 export default function AlertCard({ alert, onAck, onDismiss }) {
   const Icon = alert.kind === "prediction" ? Zap : AlertTriangle;
+  const severity = alert.severity ?? (alert.critical ? "Critique" : "Information");
 
   return (
     <div className="border border-orange-300 bg-orange-50 rounded-2xl p-4 flex items-start justify-between gap-4">
@@ -17,12 +18,12 @@ export default function AlertCard({ alert, onAck, onDismiss }) {
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <div className="font-semibold">
-              {alert.kind === "prediction"
-                ? "Prédiction : Pic de pollution probable"
-                : `Alerte ${alert.pollutant} – ${alert.zone}`}
+              {alert.title || (alert.kind === "prediction"
+                ? "Scénario : pic de pollution simulé"
+                : `Alerte ${alert.pollutant} – ${alert.zone}`)}
             </div>
-            <span className={"px-2 py-0.5 rounded-full text-xs font-semibold " + badgeTone(alert.severity)}>
-              {alert.severity}
+            <span className={"px-2 py-0.5 rounded-full text-xs font-semibold " + badgeTone(severity)}>
+              {severity}
             </span>
           </div>
 
@@ -32,7 +33,7 @@ export default function AlertCard({ alert, onAck, onDismiss }) {
                 Niveau {alert.pollutant} élevé : <b>{alert.value}{alert.unit}</b> (seuil : <b>{alert.threshold}{alert.unit}</b>).{" "}
               </>
             ) : null}
-            {alert.advice}
+            {alert.message || alert.advice}
           </div>
 
           <div className="text-xs text-gray-500 mt-2 flex gap-3 flex-wrap">
