@@ -121,7 +121,7 @@ def main():
             print("\n📡 Collecte OpenWeather...")
             
             # Étape 1: Géocodage
-            geo_url = f"http://api.openweathermap.org/geo/1.0/direct?q={CITY}&limit=1&appid={OPENWEATHER_KEY}"
+            geo_url = f"https://api.openweathermap.org/geo/1.0/direct?q={CITY}&limit=1&appid={OPENWEATHER_KEY}"
             geo_response = requests.get(geo_url, timeout=10)
             
             if geo_response.status_code == 200 and geo_response.json():
@@ -129,7 +129,7 @@ def main():
                 lat, lon = coords["lat"], coords["lon"]
                 
                 # Étape 2: Air Pollution API
-                air_url = f"http://api.openweathermap.org/data/2.5/air_pollution?lat={lat}&lon={lon}&appid={OPENWEATHER_KEY}"
+                air_url = f"https://api.openweathermap.org/data/2.5/air_pollution?lat={lat}&lon={lon}&appid={OPENWEATHER_KEY}"
                 air_response = requests.get(air_url, timeout=10)
                 
                 if air_response.status_code == 200:
@@ -138,7 +138,7 @@ def main():
                     aqi_ow = air_data["list"][0]["main"]["aqi"]
                     
                     # Étape 3: Weather API pour température/humidité
-                    weather_url = f"http://api.openweathermap.org/data/2.5/weather?lat={lat}&lon={lon}&appid={OPENWEATHER_KEY}&units=metric"
+                    weather_url = f"https://api.openweathermap.org/data/2.5/weather?lat={lat}&lon={lon}&appid={OPENWEATHER_KEY}&units=metric"
                     weather_response = requests.get(weather_url, timeout=10)
                     
                     weather_data = {}
@@ -153,7 +153,7 @@ def main():
                     # Préparer les données
                     air_quality_data = {
                         'city': CITY,
-                        'aqi': aqi_ow * 50,  # Convertir échelle OpenWeather (1-5) en AQI approximatif
+                        'aqi': None,  # OpenWeather's 1–5 index is not comparable to the US AQI scale
                         'pm25': components.get("pm2_5"),
                         'pm10': components.get("pm10"),
                         'no2': components.get("no2"),
@@ -171,7 +171,7 @@ def main():
                     insert_air_quality_data(air_quality_data, db_path)
                     total_collected += 1
                     
-                    print(f"   ✅ AQI: {aqi_ow} ({air_quality_data['aqi']}) | PM2.5: {air_quality_data['pm25']} µg/m³")
+                    print(f"   ✅ Indice OpenWeather (1–5): {aqi_ow} | PM2.5: {air_quality_data['pm25']} µg/m³")
                     print(f"   🌡️ Temp: {weather_data.get('temperature')}°C | Humidité: {weather_data.get('humidity')}%")
                     
                     log_collecte('OpenWeather', 'SUCCESS', 1, None, db_path)
