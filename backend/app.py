@@ -4,6 +4,9 @@ import os
 import threading
 import time
 import logging
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # Configuration du logging EN PREMIER
 logging.basicConfig(level=logging.INFO)
@@ -45,7 +48,7 @@ app = Flask(__name__)
 # Configuration CORS complète
 CORS(app, resources={
     r"/*": {
-        "origins": "*",
+        "origins": [o.strip() for o in os.getenv("CORS_ORIGIN", "http://localhost:5173").split(",") if o.strip()],
         "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         "allow_headers": ["Content-Type", "Authorization"],
         "expose_headers": ["Content-Type", "Authorization"],
@@ -139,7 +142,7 @@ def run_collecte():
 
 
 # Démarrer le thread de collecte automatique
-if os.getenv("ENABLE_AUTO_COLLECTE", "true").lower() == "true":
+if os.getenv("ENABLE_AUTO_COLLECTE", "false").lower() == "true":
     collecte_thread = threading.Thread(target=run_collecte, daemon=True)
     collecte_thread.start()
     logger.info("🚀 Thread de collecte automatique démarré")
