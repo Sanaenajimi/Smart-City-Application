@@ -74,7 +74,7 @@ def main():
                     insert_air_quality_data(air_quality_data, db_path)
                     total_collected += 1
                     
-                    print(f"   ✅ AQI: {air_quality_data['aqi']} | PM2.5: {air_quality_data['pm25']} µg/m³")
+                    print(f"   ✅ AQI: {air_quality_data['aqi']} | Sous-indice PM2.5: {air_quality_data['pm25']}")
                     
                     # Créer une alerte si AQI > 100
                     if air_quality_data['aqi'] and air_quality_data['aqi'] > 100:
@@ -86,7 +86,8 @@ def main():
                             'value': air_quality_data['aqi'],
                             'threshold': 100,
                             'critical': air_quality_data['aqi'] > 150,
-                            'people_affected': 50000
+                            'people_affected': None,
+                            'unit': ' (indice)'
                         }
                         insert_alert(alert_data, db_path)
                         print(f"   🚨 Alerte créée: AQI {air_quality_data['aqi']}")
@@ -95,7 +96,7 @@ def main():
                     log_collecte('AQICN', 'SUCCESS', 1, None, db_path)
                     
                 else:
-                    error_msg = f"AQICN status: {data.get('data')}"
+                    error_msg = "AQICN a retourné un statut d’erreur"
                     print(f"   ⚠️ {error_msg}")
                     errors.append(error_msg)
                     log_collecte('AQICN', 'ERROR', 0, error_msg, db_path)
@@ -106,7 +107,7 @@ def main():
                 log_collecte('AQICN', 'ERROR', 0, error_msg, db_path)
                 
         except Exception as e:
-            error_msg = f"Erreur AQICN: {str(e)}"
+            error_msg = f"Erreur AQICN: {type(e).__name__}"
             print(f"   ❌ {error_msg}")
             errors.append(error_msg)
             log_collecte('AQICN', 'ERROR', 0, error_msg, db_path)
@@ -187,7 +188,7 @@ def main():
                 log_collecte('OpenWeather', 'ERROR', 0, error_msg, db_path)
                 
         except Exception as e:
-            error_msg = f"Erreur OpenWeather: {str(e)}"
+            error_msg = f"Erreur OpenWeather: {type(e).__name__}"
             print(f"   ❌ {error_msg}")
             errors.append(error_msg)
             log_collecte('OpenWeather', 'ERROR', 0, error_msg, db_path)
