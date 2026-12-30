@@ -2,6 +2,10 @@ from flask import Blueprint, request, jsonify, make_response
 import jwt
 import datetime
 import os
+import secrets
+
+# Ephemeral only for local demo; set JWT_SECRET in deployment.
+JWT_SECRET = os.getenv('JWT_SECRET') or secrets.token_urlsafe(32)
 
 api_bp = Blueprint("api", __name__)
 
@@ -10,7 +14,6 @@ def login():
     # Réponse au preflight CORS
     if request.method == "OPTIONS":
         response = make_response("", 204)
-        response.headers["Access-Control-Allow-Origin"] = "*"
         response.headers["Access-Control-Allow-Methods"] = "POST, OPTIONS"
         response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
         return response
@@ -31,14 +34,14 @@ def login():
     }
 
     # Vérification email + password
-    if email and password == "demo":
+    if email in users and password == "demo":
         token = jwt.encode(
             {
                 "email": email,
                 "role": "DEMO",
                 "exp": datetime.datetime.utcnow() + datetime.timedelta(hours=2)
             },
-            os.environ.get("JWT_SECRET", "dev_secret"),
+            JWT_SECRET,
             algorithm="HS256"
         )
 
@@ -50,7 +53,6 @@ def login():
                 "role": "DEMO"
             }
         })
-        response.headers["Access-Control-Allow-Origin"] = "*"
         return response, 200
 
     return jsonify({"message": "Invalid credentials"}), 401
