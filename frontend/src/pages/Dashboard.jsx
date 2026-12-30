@@ -116,6 +116,7 @@ export default function Dashboard() {
 
         const merged = {
           ...baseSnapshot,
+          source: data?.iot?.source || 'DEMO',
           updatedAt: data?.updatedAt || baseSnapshot.updatedAt,
           kpis: { ...baseSnapshot.kpis, ...(data?.kpis || {}) },
           alerts: Array.isArray(data?.alerts) ? data.alerts : baseSnapshot.alerts,
@@ -124,7 +125,7 @@ export default function Dashboard() {
         setSnapshot(merged);
         setAlerts(merged.alerts);
       } catch {
-        // keep mock
+        if (alive) { setSnapshot(baseSnapshot); setAlerts(baseSnapshot.alerts); }
       }
     }
 
@@ -188,10 +189,10 @@ export default function Dashboard() {
 
   const subtitle =
     persona === "citizen"
-      ? "Suivez la qualité de l’air dans votre zone et adaptez vos activités."
+      ? "Explorez une interface de suivi de la qualité de l’air."
       : persona === "elected"
-        ? "Vue synthèse pour piloter les actions et la communication."
-        : "Analyse et suivi en temps réel des polluants et alertes.";
+        ? "Vue synthèse de démonstration."
+        : "Prototype de suivi des polluants et alertes.";
 
   // Couleurs “douces” segments pie (clair, cohérent)
   const pieColors = ["#22c55e", "#0ea5e9", "#f59e0b", "#ef4444", "#8b5cf6"];
@@ -203,26 +204,27 @@ export default function Dashboard() {
         <div className="text-sm text-gray-500">Bonjour {user?.name || snapshot?.user?.name || "Utilisateur"}</div>
         <div className="text-2xl font-semibold mt-1 text-gray-900">{title}</div>
         <div className="text-sm text-gray-500 mt-2">{subtitle}</div>
+        <p className="text-xs font-semibold text-amber-700 mt-2">{snapshot.source && snapshot.source !== 'DEMO' ? `Mesure collectée : ${snapshot.source} (${snapshot.updatedAt})` : 'Mode démonstration : mesures et alertes simulées.'} Prototype non destiné aux décisions réelles.</p>
       </div>
 
       {/* KPI “capteurs / météo” */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <KpiCard
           title="Capteurs actifs"
-          value={`${snapshot?.kpis?.sensors?.active ?? 3}/${snapshot?.kpis?.sensors?.total ?? 3}`}
+          value={`${snapshot?.kpis?.sensors?.active ?? '—'}/${snapshot?.kpis?.sensors?.total ?? '—'}`}
           Icon={Activity}
           iconTone="text-sky-600"
         />
         <KpiCard
           title="Température"
-          value={`${snapshot?.kpis?.temperature ?? 15}°C`}
+          value={`${snapshot?.kpis?.temperature ?? '—'}°C`}
           Icon={Thermometer}
           iconTone="text-orange-600"
         />
-        <KpiCard title="Vent" value={`${snapshot?.kpis?.wind ?? 5} km/h`} Icon={Wind} iconTone="text-emerald-600" />
+        <KpiCard title="Vent" value={`${snapshot?.kpis?.wind ?? '—'} km/h`} Icon={Wind} iconTone="text-emerald-600" />
         <KpiCard
           title="Humidité"
-          value={`${snapshot?.kpis?.humidity ?? 52}%`}
+          value={`${snapshot?.kpis?.humidity ?? '—'}%`}
           Icon={Droplets}
           iconTone="text-sky-600"
         />
@@ -280,11 +282,12 @@ export default function Dashboard() {
           <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_top,white,transparent_50%)]" />
           <div className="relative">
             <div className="text-white text-3xl font-semibold">Surveillance de la Qualité de l’Air</div>
-            <div className="text-white/80 mt-2 text-sm">Données temps réel pour une ville plus propre</div>
+            <div className="text-white/80 mt-2 text-sm">Exploration des indicateurs de qualité de l’air</div>
           </div>
         </div>
 
         <div className="bg-white p-6">
+          <p className="text-xs font-semibold text-amber-700 mb-4">{analytics?.series_source === 'OpenWeather' ? 'Courbe du polluant sélectionné : mesures OpenWeather (localisation globale).' : 'Courbe du polluant : données simulées.'} Tous les autres graphiques, KPI et recommandations sont illustratifs.</p>
           {/* Filtres */}
           <div className="bg-white border border-gray-200 rounded-2xl p-4 animate-fade-up">
             <div className="flex items-center gap-2 text-sm font-semibold text-gray-800">
@@ -459,7 +462,7 @@ export default function Dashboard() {
 
           {/* Recommendations */}
           <div className="card mt-6 animate-fade-up">
-            <div className="font-semibold mb-3">Recommandations personnalisées</div>
+            <div className="font-semibold mb-3">Exemples de recommandations (simulation)</div>
             <div className="text-sm text-gray-700 space-y-2">
               <div className="rounded-2xl border border-gray-100 p-4">
                 <div className="font-semibold">Zone à surveiller</div>
